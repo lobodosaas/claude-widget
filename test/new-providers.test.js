@@ -338,3 +338,52 @@ test('opencode: le a chave do Go no auth.json e ignora os outros provedores', ()
   assert.throws(() => oc.parseAuth('{"openrouter":{"key":"a"}}'), err => err.code === 'NO_FILE')
   assert.throws(() => oc.parseAuth('nao-json'), err => err.code === 'BAD_JSON')
 })
+
+// OpenCode v2 guarda as chaves no opencode.db (tabela credential), nao mais no auth.json.
+function makeOpencodeDb (rows) {
+  const fs = require('node:fs')
+  const os = require('node:os')
+  const path = require('node:path')
+  const { DatabaseSync } = require('node:sqlite')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cw-oc-'))
+  const file = path.join(dir, 'opencode.db')
+  const db = new DatabaseSync(file)
+  db.exec('create table credential (id text, integration_id text, label text, value text, connector_id text, method_id text, active integer, time_created integer, time_updated integer)')
+  const ins = db.prepare('insert into credential (id, integration_id, label, value, active, time_updated) values (?, ?, ?, ?, ?, ?)')
+  for (const r of rows) ins.run(r.id, r.integration, r.label, JSON.stringify({ type: 'key', key: r.key }), r.active, r.updated || 0)
+  db.close()
+  return { dir, file }
+}
+
+test('opencode: le a chave ativa do Go no opencode.db (OpenCode v2)', () => {
+  const { file } = makeOpencodeDb([
+    { id: '1', integration: 'opencode-go', label: 'OpenCode Go 2', key: 'inativa', active: 0, updated: 9 },
+    { id: '2', integration: 'openai', label: 'OpenAI', key: 'outra', active: 1, updated: 9 },
+    { id: '3', integration: 'opencode-go', label: 'OpenCode Go', key: 'oc_sk_ativa', active: 1, updated: 1 }
+  ])
+  assert.equal(oc.readDbCreds(file).token, 'oc_sk_ativa')
+})
+
+test('opencode: sem Go no opencode.db ou sem banco, cai para o auth.json', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const { dir, file } = makeOpencodeDb([
+    { id: '1', integration: 'openai', label: 'OpenAI', key: 'outra', active: 1 }
+  ])
+  const authPath = path.join(dir, 'auth.json')
+  fs.writeFileSync(authPath, JSON.stringify({ 'opencode-go': { type: 'api', key: 'do-auth-json' } }))
+  assert.equal(oc.readDbCreds(file), null)
+  assert.equal(oc.readCreds({ dbPath: file, authPath }).token, 'do-auth-json')
+  assert.equal(oc.readCreds({ dbPath: path.join(dir, 'nao-existe.db'), authPath }).token, 'do-auth-json')
+})
+
+test('opencode: chave do opencode.db tem prioridade sobre o auth.json velho', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const { dir, file } = makeOpencodeDb([
+    { id: '1', integration: 'opencode-go', label: 'OpenCode Go', key: 'oc_sk_nova', active: 1 }
+  ])
+  const authPath = path.join(dir, 'auth.json')
+  fs.writeFileSync(authPath, JSON.stringify({ 'opencode-go': { type: 'api', key: 'sk-vencida' } }))
+  assert.equal(oc.readCreds({ dbPath: file, authPath }).token, 'oc_sk_nova')
+})
