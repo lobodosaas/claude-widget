@@ -143,6 +143,24 @@ test('antigravity: credencial do keyring le token e validade', () => {
   assert.equal(parseAntigravity(blob, Date.parse('2026-11-19T05:00:00Z')).expired, true)
 })
 
+test('antigravity: no Linux le o keyring do agy via secret-tool (service gemini, username antigravity)', async () => {
+  const { readBlob } = require('../lib/antigravity-creds')
+  let chamada
+  const execFile = (cmd, args, opts, cb) => { chamada = { cmd, args }; cb(null, '{"token":{"access_token":"x"}}\n') }
+  const texto = await readBlob('gemini:antigravity', { platform: 'linux', execFile })
+  assert.equal(chamada.cmd, 'secret-tool')
+  assert.deepEqual(chamada.args, ['lookup', 'service', 'gemini', 'username', 'antigravity'])
+  assert.equal(parseAntigravity(texto).token, 'x')
+})
+
+test('antigravity: no Linux sem item no keyring vira NO_FILE (a aba some)', async () => {
+  const { readBlob } = require('../lib/antigravity-creds')
+  const vazio = (cmd, args, opts, cb) => cb(Object.assign(new Error('x'), { code: 1 }), '')
+  await assert.rejects(readBlob('gemini:antigravity', { platform: 'linux', execFile: vazio }), err => err.code === 'NO_FILE')
+  const semTool = (cmd, args, opts, cb) => cb(Object.assign(new Error('x'), { code: 'ENOENT' }), '')
+  await assert.rejects(readBlob('gemini:antigravity', { platform: 'linux', execFile: semTool }), err => err.code === 'NO_FILE')
+})
+
 test('antigravity: credencial sem token vira erro nomeado', () => {
   assert.throws(() => parseAntigravity('{"token":{}}'), err => err.code === 'BAD_SHAPE')
   assert.throws(() => parseAntigravity('nao-json'), err => err.code === 'BAD_JSON')
