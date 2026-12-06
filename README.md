@@ -99,7 +99,7 @@ uma fica sempre visível.
 | Grok Build | `~/.grok/auth.json` | `cli-chat-proxy.grok.com/v1/billing` |
 | Antigravity | Gerenciador de Credenciais do Windows, alvo `gemini:antigravity` (gravado pelo `agy`) | `daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` e `:fetchAvailableModels` |
 | ZCode | `~/.zcode/v2/credentials.json`, cifrado pelo app (AES-256-GCM) | `api.z.ai/api/monitor/usage/quota/limit` |
-| OpenCode Go | `~/.local/share/opencode/auth.json`, entrada `opencode-go` | `opencode.ai/zen/go/v1/usage` |
+| OpenCode Go | `~/.local/share/opencode/opencode.db`, tabela `credential` (OpenCode v2); se não houver, `auth.json`, entrada `opencode-go` | `opencode.ai/zen/go/v1/usage` |
 | Qwen (Token Plan da QwenCloud) | sessão do console, feita uma vez em **Conectar QwenCloud…** na bandeja | painel `home.qwencloud.com/analytics/token-plan`, lido numa janela invisível |
 | Qwen Code (Coding Plan, sem QwenCloud conectada) | nenhuma: lê `~/.qwen/projects/*/chats/*.jsonl` | nenhum, é local |
 
